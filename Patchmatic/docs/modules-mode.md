@@ -230,8 +230,9 @@ When detections are visible, clicking a detection bounding box highlights it. De
 - A floating toolbar appears at the bottom of the canvas:
   - **Discard Edits**: reverts to state before editing.
   - **Save Changes**: saves immediately, or shows confirmation if the module is placed in racks ("Module In Use: changes will affect all existing placements").
-- While editing, selecting a different module is blocked until changes are saved or discarded.
-- All edits support Undo/Redo (Cmd+Z / Cmd+Shift+Z).
+- While editing, selecting a different module, or adding, duplicating, or importing one, shows an alert: Save Changes, Discard Edits, or Cancel. The new module is created after the edits are saved or discarded.
+- Edits support Undo/Redo (Cmd+Z / Cmd+Shift+Z), including replacing the background image. Each arrow-key nudge is one undo step. Renaming and deleting modules are not undoable.
+- Each saved background image gets a unique filename. The previous image stays on disk until the session ends, then is deleted if no module uses it.
 
 ---
 

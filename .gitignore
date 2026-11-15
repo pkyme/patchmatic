@@ -12,6 +12,8 @@ builds/
 *.dmg
 
 # Xcode
+# Package.resolved inside the project workspace is tracked (added with git add -f),
+# so builds use the dependency versions CI tested
 xcuserdata/
 DerivedData/
 *.xcworkspace

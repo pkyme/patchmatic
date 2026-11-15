@@ -2,7 +2,7 @@
 
 ## Build
 
-Xcode project at `Patchmatic/Patchmatic.xcodeproj` (Xcode 16 or later). One multiplatform target: macOS 14.0+ editor and an iPadOS 17.0+ read-only Sets viewer. Swift 6 language mode, with complete concurrency checking.
+Xcode project at `Patchmatic/Patchmatic.xcodeproj` (Xcode 26 or later). One multiplatform target: macOS 14.0+ editor and an iPadOS 17.0+ read-only Sets viewer. Swift 6 language mode, with complete concurrency checking.
 
 ```sh
 xcodebuild -project Patchmatic/Patchmatic.xcodeproj -scheme Patchmatic -configuration Debug -destination platform=macOS build

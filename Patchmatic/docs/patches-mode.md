@@ -19,10 +19,10 @@ Patches mode is where cable connections and control settings are created and edi
 | Action | Access | Notes |
 |--------|--------|-------|
 | Select patch | Click | Loads patch in canvas |
-| New Patch | Plus/dropdown button in header, Patches menu | Submenu lists all racks; click rack name to create patch for that rack; auto-generated unique name |
+| New Patch | Plus/dropdown button in header, Patches menu | Submenu lists all racks; click rack name to create patch for that rack; auto-generated unique name; while editing, asks to save or discard first |
 | Duplicate Patch | Right-click → Duplicate, Patches menu (Cmd+D) | Full copy including cables, knob values, screen images, module notes, groups, patch notes, and audio |
 | Delete Patch | Right-click → Delete | Removes patch; associated screen images and audio files deleted |
-| Rename patch | Double-click name | Inline text edit; uniqueness enforced |
+| Rename patch | Click the selected patch's name, right-click → Rename, Patches menu (Cmd+R) | Inline text edit; uniqueness enforced |
 
 ---
 
@@ -75,12 +75,12 @@ A hover toolbar appears over screen controls:
 
 | Button | Action |
 |--------|--------|
-| + (plus) | Add image; opens crop sheet |
-| ← / → arrows | Cycle through multiple images (if >1) |
+| + (plus) | Add image; opens the image sheet |
 | Magnifier | Zoom/magnify the current image |
-| ✕ | Delete the current image |
+| Circular arrow | Show the next image (if >1) |
+| Trash | Delete the current image |
 
-Images are cropped to match the control's aspect ratio before saving.
+The whole image is used by default. **Crop Image** in the image sheet shows a crop rectangle, and **Lock Aspect Ratio** keeps it to the screen's shape.
 
 ---
 
@@ -106,7 +106,7 @@ Images are cropped to match the control's aspect ratio before saving.
 
 - Select cables, then right-click → **Delete Selected Cables (n)**.
 - Or: Delete key while cables are selected.
-- Or: Canvas context menu → **Delete Cable** submenu (lists all cables by short ID).
+- Or: Canvas context menu → **Delete Cable** submenu (lists each cable as *module label → module label*, using patch point numbers for unlabelled points).
 
 ### Coloring Cables
 

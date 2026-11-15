@@ -17,6 +17,17 @@ DMG_OUT="${APP_NAME}-${VERSION}.dmg"
 DMG_TMP="/tmp/${APP_NAME}_build_$$.dmg"
 MOUNT_VOL="${APP_NAME}"
 MOUNT_POINT="/Volumes/${MOUNT_VOL}"
+BG_IMAGE="/tmp/dmg_bg_$$.png"
+MOUNTED=0
+
+# Unmounts the working image and removes temporary files if the script stops early
+cleanup() {
+    if [ "$MOUNTED" = "1" ]; then
+        hdiutil detach "$MOUNT_POINT" -force -quiet || true
+    fi
+    rm -f "$BG_IMAGE" "$DMG_TMP"
+}
+trap cleanup EXIT
 
 # Resolve .app path
 if [ -n "${2:-}" ]; then
@@ -39,7 +50,6 @@ echo "Output DMG : $DMG_OUT"
 # ── Background image ───────────────────────────────────────────────────────────
 # Window: 540×340. App icon center (150,165), Applications center (390,165).
 # Arrow sits between the two icon bounding boxes; text sits below both icons.
-BG_IMAGE="/tmp/dmg_bg_$$.png"
 
 python3 - "$BG_IMAGE" <<'PYEOF'
 import sys
@@ -92,6 +102,7 @@ hdiutil attach "$DMG_TMP" \
     -noautoopen \
     -mountpoint "$MOUNT_POINT" \
     >/dev/null
+MOUNTED=1
 
 # Copy app bundle
 cp -r "$APP_PATH" "${MOUNT_POINT}/"
@@ -168,15 +179,18 @@ on run argv
             end tell
         end tell
 
-        -- Poll until .DS_Store is confirmed written
+        -- Poll until .DS_Store is confirmed written, for up to 60 seconds
         delay 3
         set isReady to false
-        repeat while isReady is false
+        set waited to 0
+        repeat while isReady is false and waited < 60
             delay 1
+            set waited to waited + 1
             if (do shell script "[ -f " & quoted form of dsStorePath & " ] && echo 1 || echo 0") = "1" then
                 set isReady to true
             end if
         end repeat
+        if isReady is false then error "Finder did not write .DS_Store within 60 seconds"
     end tell
 end run
 ASEOF
@@ -191,7 +205,7 @@ sync
 # ── Eject (with retry) and compress ───────────────────────────────────────────
 echo "Ejecting..."
 for i in 1 2 3 4 5; do
-    hdiutil detach "$MOUNT_POINT" -quiet && break || sleep $(( 2 ** i ))
+    hdiutil detach "$MOUNT_POINT" -quiet && MOUNTED=0 && break || sleep $(( 2 ** i ))
 done
 
 rm -f "$DMG_OUT"
@@ -200,7 +214,6 @@ hdiutil convert "$DMG_TMP" \
     -imagekey zlib-level=9 \
     -o "$DMG_OUT" \
     >/dev/null
-rm "$DMG_TMP"
 
 echo "Done: $DMG_OUT"
 

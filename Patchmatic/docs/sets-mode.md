@@ -17,7 +17,7 @@ The left panel is split into two sections: the set list (top) and the patches-in
 | Select set | Click | Activates set and jumps to its first patch |
 | New Set | Plus button in header, Sets menu (Cmd+N) | Auto-generated unique name; becomes active |
 | Delete Set | Right-click → Delete | Removes the set only; patches are not deleted |
-| Rename set | Double-click name | Inline text edit; uniqueness enforced |
+| Rename set | Click the selected set's name, right-click → Rename, Sets menu (Cmd+R) | Inline text edit; uniqueness enforced |
 
 ### Patches in Set
 

@@ -117,7 +117,7 @@ Hover over a screen to show its toolbar:
 - **+** — attach an image
 - **Magnifier** — show the current image enlarged
 - **Trash** — delete the current image
-- **← / →** — cycle through images, when a screen has more than one
+- **Cycle** (circular arrow) — show the next image, when a screen has more than one
 
 Attaching an image opens a dialog. By default the whole image is used. Check **Crop Image** to show a crop rectangle, and **Lock Aspect Ratio** to keep it to the screen's shape.
 

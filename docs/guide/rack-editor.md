@@ -67,7 +67,7 @@ Use the Left and Right arrow keys to nudge selected modules by 1 HP.
 
 ## Arranging cases on the canvas
 
-Drag a case by its header to reposition it on the canvas. Guide lines appear when a case aligns with another, and cases snap to an 8 HP grid while dragging. Selecting several cases and dragging one moves them together.
+Drag a case by its header to reposition it on the canvas. Cases snap to an 8 HP grid while dragging. Selecting several cases and dragging one moves them together.
 
 ## Canvas navigation
 

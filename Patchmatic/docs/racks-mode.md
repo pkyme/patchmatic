@@ -18,10 +18,10 @@ Racks mode is where module definitions are assembled into physical rack cases. T
 | Action | Access | Notes |
 |--------|--------|-------|
 | Select rack | Click | Triggers confirmation if current rack has unsaved edits |
-| New Rack | Plus button in header, Racks menu (Cmd+N) | Auto-generated unique name |
-| Duplicate Rack | Right-click → Duplicate, Racks menu (Cmd+D) | Full copy, new ID, becomes active |
+| New Rack | Plus button in header, Racks menu (Cmd+N) | Auto-generated unique name; while editing, asks to save or discard first |
+| Duplicate Rack | Right-click → Duplicate, Racks menu (Cmd+D) | Full copy of the committed rack, new ID, becomes active; while editing, asks to save or discard first |
 | Delete Rack | Right-click → Delete | Removes rack and all its patches |
-| Rename rack | Double-click name | Inline text edit; uniqueness enforced (appends numbers on conflict) |
+| Rename rack | Click the selected rack's name, right-click → Rename, Racks menu (Cmd+R) | Inline text edit; uniqueness enforced (appends numbers on conflict) |
 
 ---
 
@@ -116,9 +116,9 @@ Each case has a header (visible in Racks mode only) showing the case name, HP wi
 
 | Action | Access | Notes |
 |--------|--------|-------|
-| Move module | Drag | Snaps to HP grid; within the same case only |
+| Move module | Drag | Snaps to HP grid; can move to another row or case |
 | Multi-module move | Select multiple, drag one | All selected move together; same case only |
-| Nudge left/right | Arrow keys | 1 HP per keypress |
+| Nudge left/right | Arrow keys | 1 HP per keypress; all selected modules move, or none if any would collide |
 | Remove module | Delete key or right-click → Delete | Also removes all cables connected to it and its knob values |
 | Duplicate | Cmd+D | Duplicates selected module(s) if space allows |
 
@@ -131,8 +131,8 @@ Any modification (placing/removing modules, moving cases, adding/removing rows) 
 - A floating **EditConfirmationToolbar** appears at the bottom of the canvas with:
   - **Save Changes**: Commits edits. If the rack has patches, shows "Rack In Use" confirmation first.
   - **Discard Edits**: Reverts all changes to the state before editing began.
-- Switching to a different rack while editing triggers an alert: Save Changes, Discard Edits, or Cancel.
-- All edits support Undo/Redo.
+- Switching to a different rack, or adding or duplicating one, while editing triggers an alert: Save Changes, Discard Edits, or Cancel.
+- Edits support Undo/Redo. Renaming and deleting racks are not undoable.
 
 ---
 

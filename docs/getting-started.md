@@ -54,6 +54,6 @@ See [Sets](guide/sets.md).
 
 ## Saving changes
 
-Edits in Modules, Racks, and Patches mode start an edit session. A **Discard Edits / Save Changes** bar appears at the bottom of the canvas until you choose one. If you switch to another module, rack, patch, or mode with unsaved changes, Patchmatic asks whether to save or discard them first.
+Edits in Modules, Racks, and Patches mode start an edit session. A **Discard Edits / Save Changes** bar appears at the bottom of the canvas until you choose one. If you switch to another module, rack, patch, or mode with unsaved changes, or create, duplicate, or import one, Patchmatic asks whether to save or discard them first.
 
-All edits support Undo and Redo (Cmd+Z / Cmd+Shift+Z).
+Edits within an edit session support Undo and Redo (Cmd+Z / Cmd+Shift+Z), as do deleting a patch and deleting a set. Renaming, deleting a rack or module, and changing which patches are in a set cannot be undone.
