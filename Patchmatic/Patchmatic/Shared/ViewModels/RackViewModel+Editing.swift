@@ -89,24 +89,26 @@ extension RackViewModel {
         selectedPlacedModuleIDs = newIDs
     }
 
+    /// Moves the selected modules sideways together. The move happens only if every one of
+    /// them fits; selected modules all move by the same amount, so they are only checked
+    /// against unselected ones.
     func nudgeSelectedModules(by deltaHP: Int) {
-        guard let rack else { return }
-        prepareEdit()
-        var moduleToCaseMap: [UUID: Case] = [:]
+        guard let rack, deltaHP != 0 else { return }
+        var moves: [(rackCase: Case, index: Int)] = []
         for rackCase in rack.cases {
-            for placed in rackCase.placedModules where selectedPlacedModuleIDs.contains(placed.id) {
-                moduleToCaseMap[placed.id] = rackCase
+            for (index, placed) in rackCase.placedModules.enumerated() where selectedPlacedModuleIDs.contains(placed.id) {
+                guard let definition = document.moduleDefinition(for: placed.moduleDefinitionID),
+                      canPlaceModule(id: placed.id, width: definition.widthHP, inCase: rackCase,
+                                     row: placed.rowIndex, atPosition: placed.positionInRow + deltaHP,
+                                     excluding: selectedPlacedModuleIDs)
+                else { return }
+                moves.append((rackCase, index))
             }
         }
-        for moduleID in selectedPlacedModuleIDs {
-            guard let rackCase = moduleToCaseMap[moduleID],
-                  let index = rackCase.placedModules.firstIndex(where: { $0.id == moduleID }),
-                  let definition = document.moduleDefinition(for: rackCase.placedModules[index].moduleDefinitionID)
-            else { continue }
-            let newPos = rackCase.placedModules[index].positionInRow + deltaHP
-            if canPlaceModule(id: moduleID, width: definition.widthHP, inCase: rackCase, row: rackCase.placedModules[index].rowIndex, atPosition: newPos) {
-                rackCase.placedModules[index].positionInRow = newPos
-            }
+        guard !moves.isEmpty else { return }
+        prepareEdit()
+        for move in moves {
+            move.rackCase.placedModules[move.index].positionInRow += deltaHP
         }
     }
 
@@ -149,14 +151,42 @@ extension RackViewModel {
     }
     // MARK: - Rack CRUD
 
+    /// Adds a rack and selects it. While editing, asks to save or discard the edits first.
     func addRack() {
+        requestRackCreation(.add)
+    }
+
+    /// Duplicates a rack and selects the copy. While editing, asks to save or discard the
+    /// edits first, so the copy is made from the committed rack.
+    func duplicateRack(_ rack: Rack) {
+        requestRackCreation(.duplicate(rackID: rack.id))
+    }
+
+    func requestRackCreation(_ creation: RackCreation) {
+        if isEditing {
+            pendingRackCreation = creation
+        } else {
+            performRackCreation(creation)
+        }
+    }
+
+    func performRackCreation(_ creation: RackCreation) {
+        switch creation {
+        case .add:
+            createRack()
+        case .duplicate(let rackID):
+            if let rack = document.racks.first(where: { $0.id == rackID }) { createDuplicate(of: rack) }
+        }
+    }
+
+    func createRack() {
         let name = GeometryHelpers.uniqueName("Rack", among: document.racks.map(\.name))
         let rack = Rack(name: name)
         document.racks.append(rack)
         document.activeRackID = rack.id
     }
 
-    func duplicateRack(_ rack: Rack) {
+    func createDuplicate(of rack: Rack) {
         let copyName = GeometryHelpers.uniqueName("\(rack.name) Copy", among: document.racks.map(\.name))
         let copiedCases = rack.cases.map { original in
             Case(

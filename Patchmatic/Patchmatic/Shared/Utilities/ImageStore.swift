@@ -86,8 +86,10 @@ enum ImageStore {
         SyncFolder.fileExists(at: imagesDir.appendingPathComponent(filename))
     }
 
+    /// A new filename for a module background. Each save gets its own file, so replacing
+    /// an image never overwrites one that a duplicate module or an undo step still uses.
     static func makeFilename(for moduleID: UUID) -> String {
-        "\(moduleID.uuidString).jpg"
+        "\(moduleID.uuidString)-\(UUID().uuidString).jpg"
     }
 
     static func makeScreenFilename(patchID: UUID, placedModuleID: UUID, controlID: UUID) -> String {

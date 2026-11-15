@@ -17,6 +17,18 @@ final class ModuleEditorViewModel: EditSessionOwner, CommittedStateRestoring, Ed
     var selectedModuleIDs: Set<UUID> = []
     /// Selection waiting for the user to save or discard uncommitted edits
     var pendingModuleSelection: Set<UUID>?
+
+    enum ModuleCreation {
+        case add
+        case duplicate(moduleID: UUID)
+        case importImage(PlatformImage)
+    }
+    /// Module creation requested while editing, performed once the edits are saved or discarded
+    var pendingModuleCreation: ModuleCreation?
+    /// Whether to offer control detection for a module just created from an image
+    var offerControlDetection = false
+    /// Background images replaced or added during the edit session, deleted when it ends if unused
+    var imageCleanupCandidates: Set<String> = []
     var selectedControlIDs: Set<UUID> = []
     /// Set to move focus to the selected module's name field
     var renameModuleRequested = false
@@ -82,6 +94,7 @@ final class ModuleEditorViewModel: EditSessionOwner, CommittedStateRestoring, Ed
 
     func commitEditing() {
         editSession.commitEditing()
+        removeUnusedImages()
     }
 
     func requestCommit() {
@@ -103,6 +116,7 @@ final class ModuleEditorViewModel: EditSessionOwner, CommittedStateRestoring, Ed
     }
 
     func discardEditing() {
+        defer { removeUnusedImages() }
         guard let data = editSession.discardEditing(),
               let original = restoreFromSnapshot(data, as: ModuleDefinition.self),
               let idx = document.moduleLibrary.firstIndex(where: { $0.id == original.id })
@@ -130,10 +144,15 @@ final class ModuleEditorViewModel: EditSessionOwner, CommittedStateRestoring, Ed
             selectedModuleIDs = ids
             pendingModuleSelection = nil
         }
+        if let creation = pendingModuleCreation {
+            pendingModuleCreation = nil
+            performModuleCreation(creation)
+        }
     }
 
     func cancelSelectionChange() {
         pendingModuleSelection = nil
+        pendingModuleCreation = nil
     }
 
     init(document: PatchmaticDocument) {

@@ -86,6 +86,13 @@ final class RackViewModel: EditSessionOwner, CommittedStateRestoring, EditCommit
 
     let editSession = EditSession()
     var originalPatchSnapshots: [UUID: Data] = [:]
+
+    enum RackCreation: Equatable {
+        case add
+        case duplicate(rackID: UUID)
+    }
+    /// Rack creation requested while editing, performed once the edits are saved or discarded
+    var pendingRackCreation: RackCreation?
     // MARK: - Edit session forwarding
 
     var pendingRackSelectionID: UUID? {
@@ -130,8 +137,10 @@ final class RackViewModel: EditSessionOwner, CommittedStateRestoring, EditCommit
     func beginEditing() {
         guard let rack = document.activeRack,
               let snap = jsonSnapshot(rack) else { return }
+        // The patch baseline is taken once per session, alongside the rack snapshot
+        let isNewSession = !editSession.isEditing
         editSession.beginEditing(snapshot: snap)
-        guard editSession.isEditing else { return }
+        guard isNewSession, editSession.isEditing else { return }
         for patch in document.patches where patch.rackID == rack.id {
             originalPatchSnapshots[patch.id] = jsonSnapshot(patch)
         }
@@ -202,9 +211,14 @@ final class RackViewModel: EditSessionOwner, CommittedStateRestoring, EditCommit
             document.activeRackID = id
             editSession.pendingSelectionID = nil
         }
+        if let creation = pendingRackCreation {
+            pendingRackCreation = nil
+            performRackCreation(creation)
+        }
     }
 
     func cancelSelectionChange() {
+        pendingRackCreation = nil
         editSession.cancelSelectionChange()
     }
     // MARK: - Undo helpers

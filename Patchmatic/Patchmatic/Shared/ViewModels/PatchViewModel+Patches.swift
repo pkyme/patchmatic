@@ -3,7 +3,16 @@ import SwiftUI
 extension PatchViewModel {
     // MARK: - Patch CRUD
 
+    /// Adds a patch and selects it. While editing, asks to save or discard the edits first.
     func addPatch(rackID: UUID) {
+        if isEditing {
+            pendingNewPatchRackID = rackID
+        } else {
+            createPatch(rackID: rackID)
+        }
+    }
+
+    func createPatch(rackID: UUID) {
         let name = GeometryHelpers.uniqueName("Patch", among: document.patches.map(\.name))
         let patch = Patch(name: name, rackID: rackID)
         document.patches.append(patch)

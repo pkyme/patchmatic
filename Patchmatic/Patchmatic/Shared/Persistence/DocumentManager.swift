@@ -204,6 +204,7 @@ final class DocumentManager {
         let data = try Self.coordinatedRead(at: url)
         let loaded = try decoder.decode(PatchmaticDocument.self, from: data)
         loaded.removeMissingPatchesFromSets()
+        loaded.removeMissingModulesFromPatches()
         Self.restoreSelection(in: loaded)
         document = loaded
         fileURL = url
@@ -282,6 +283,7 @@ final class DocumentManager {
         guard data != lastSavedData || url != fileURL else { return }
         let loaded = try decoder.decode(PatchmaticDocument.self, from: data)
         loaded.removeMissingPatchesFromSets()
+        loaded.removeMissingModulesFromPatches()
         document = loaded
         lastSavedData = data
         fileURL = url
@@ -329,13 +331,7 @@ final class DocumentManager {
     /// Requests download of every image and audio file the document references,
     /// so the library remains usable offline.
     private func downloadReferencedFiles() {
-        var images = document.moduleLibrary.compactMap(\.imageFileName)
-        var audio: [String] = []
-        for patch in document.patches {
-            images += patch.screenImages.flatMap(\.imageFilenames)
-            if let filename = patch.audioPreviewFilename { audio.append(filename) }
-        }
-        let imageFiles = images, audioFiles = audio
+        let (imageFiles, audioFiles) = referencedMedia
         DispatchQueue.global(qos: .utility).async {
             let fm = FileManager.default
             for filename in imageFiles {
@@ -348,13 +344,25 @@ final class DocumentManager {
     }
     #endif
 
+    /// Image and audio filenames the document uses
+    var referencedMedia: (images: [String], audio: [String]) {
+        var images = document.moduleLibrary.compactMap(\.imageFileName)
+        var audio: [String] = []
+        for patch in document.patches {
+            images += patch.screenImages.flatMap(\.imageFilenames)
+            if let filename = patch.audioPreviewFilename { audio.append(filename) }
+        }
+        return (images, audio)
+    }
+
     #if os(macOS)
     /// Copies the library, images and audio into `folder` and switches storage to it.
     /// An existing library in the folder is replaced. Storage is only switched once
     /// every write has succeeded, so a failure leaves the current location in use.
     func moveLibrary(to folder: URL, adjusting: SaveAdjustment? = nil) throws {
-        try Self.copyMissingFiles(from: ImageStore.imagesDir, to: SyncFolder.imagesDir(in: folder))
-        try Self.copyMissingFiles(from: AudioStore.audioDir, to: SyncFolder.audioDir(in: folder))
+        try Self.copyChangedFiles(from: ImageStore.imagesDir, to: SyncFolder.imagesDir(in: folder))
+        try Self.copyChangedFiles(from: AudioStore.audioDir, to: SyncFolder.audioDir(in: folder))
+        try verifyMediaCopied(imagesTo: SyncFolder.imagesDir(in: folder), audioTo: SyncFolder.audioDir(in: folder))
         let data = try encodedDocument(adjusting: adjusting)
         let docURL = SyncFolder.documentURL(in: folder)
         try Self.coordinatedWriteData(data, to: docURL, presenter: nil)
@@ -366,8 +374,9 @@ final class DocumentManager {
 
     /// Copies the library, images and audio back to Application Support and stops using the sync folder.
     func moveLibraryToLocalStorage(adjusting: SaveAdjustment? = nil) throws {
-        try Self.copyMissingFiles(from: ImageStore.imagesDir, to: Self.localImagesDir)
-        try Self.copyMissingFiles(from: AudioStore.audioDir, to: Self.localAudioDir)
+        try Self.copyChangedFiles(from: ImageStore.imagesDir, to: Self.localImagesDir)
+        try Self.copyChangedFiles(from: AudioStore.audioDir, to: Self.localAudioDir)
+        try verifyMediaCopied(imagesTo: Self.localImagesDir, audioTo: Self.localAudioDir)
         let data = try encodedDocument(adjusting: adjusting)
         try data.write(to: Self.localAutosaveURL, options: .atomic)
         SyncFolder.clear()
@@ -375,15 +384,41 @@ final class DocumentManager {
         fileURL = Self.localAutosaveURL
     }
 
-    private static func copyMissingFiles(from source: URL, to destination: URL) throws {
+    /// Copies each file in `source` to `destination`, replacing destination files whose
+    /// contents differ, since the source holds the media the current document uses.
+    private static func copyChangedFiles(from source: URL, to destination: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: destination, withIntermediateDirectories: true)
-        guard source.standardizedFileURL != destination.standardizedFileURL else { return }
-        let names = (try? fm.contentsOfDirectory(atPath: source.path)) ?? []
+        guard source.standardizedFileURL != destination.standardizedFileURL,
+              fm.fileExists(atPath: source.path) else { return }
+        let names = try fm.contentsOfDirectory(atPath: source.path)
         for name in names where !name.hasPrefix(".") {
+            let file = source.appendingPathComponent(name)
             let target = destination.appendingPathComponent(name)
-            guard !fm.fileExists(atPath: target.path) else { continue }
-            try fm.copyItem(at: source.appendingPathComponent(name), to: target)
+            if fm.fileExists(atPath: target.path) {
+                if fm.contentsEqual(atPath: file.path, andPath: target.path) { continue }
+                try fm.removeItem(at: target)
+            }
+            try fm.copyItem(at: file, to: target)
+        }
+    }
+
+    /// Throws if a file the document uses is in the current media folders, fully or as an
+    /// iCloud placeholder, but did not reach the destination. Files already missing from
+    /// the current folders don't block the move.
+    private func verifyMediaCopied(imagesTo imagesDestination: URL, audioTo audioDestination: URL) throws {
+        let (images, audio) = referencedMedia
+        let missing = Self.uncopiedFiles(images, from: ImageStore.imagesDir, to: imagesDestination)
+            + Self.uncopiedFiles(audio, from: AudioStore.audioDir, to: audioDestination)
+        if !missing.isEmpty { throw DocumentError.mediaNotCopied(missing) }
+    }
+
+    private static func uncopiedFiles(_ filenames: [String], from source: URL, to destination: URL) -> [String] {
+        let fm = FileManager.default
+        return Set(filenames).sorted().filter { name in
+            let inSource = fm.fileExists(atPath: source.appendingPathComponent(name).path)
+                || fm.fileExists(atPath: source.appendingPathComponent(".\(name).icloud").path)
+            return inSource && !fm.fileExists(atPath: destination.appendingPathComponent(name).path)
         }
     }
     #endif
@@ -394,6 +429,7 @@ final class DocumentManager {
         let data = try Data(contentsOf: url)
         let loaded = try decoder.decode(PatchmaticDocument.self, from: data)
         loaded.removeMissingPatchesFromSets()
+        loaded.removeMissingModulesFromPatches()
         Self.restoreSelection(in: loaded)
         document = loaded
         fileURL = url
@@ -474,6 +510,7 @@ final class DocumentManager {
         case noFileURL
         case noLibraryInFolder
         case autosaveDisabled
+        case mediaNotCopied([String])
 
         var errorDescription: String? {
             switch self {
@@ -483,6 +520,8 @@ final class DocumentManager {
                 return "This folder doesn't contain a Patchmatic library. On your Mac, choose File > Sync Folder and select the same folder."
             case .autosaveDisabled:
                 return "Saving is disabled because the library on disk couldn't be read."
+            case .mediaNotCopied(let filenames):
+                return "The library wasn't moved because \(filenames.count) image or audio file(s) couldn't be copied: \(filenames.joined(separator: ", ")). If the library is in iCloud Drive, wait for these files to download, then try again."
             }
         }
     }

@@ -124,7 +124,7 @@ class CableMenuHandler: NSObject {
             }
         }
 
-        let pin = CablePin(x: worldPoint.x, y: worldPoint.y, caseID: nil, sortIndex: bestSeg)
+        let pin = patchVM.makeCablePin(at: worldPoint, sortIndex: bestSeg)
         patchVM.addCablePin(cableID: cableID, pin: pin)
     }
 }

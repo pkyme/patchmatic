@@ -42,7 +42,7 @@ extension RackView {
         switch gesture.cableDrag {
         case .pin(let cableID, let pinID):
             let point = scaledPoint(value.location)
-            patchVM.moveCablePin(cableID: cableID, pinID: pinID, to: point, caseID: nil)
+            patchVM.moveCablePin(cableID: cableID, pinID: pinID, to: point, caseID: patchVM.caseID(at: point))
             cableGeometry?.syncSegmentRopes(for: cableID)
             return
         case .pan:
@@ -139,7 +139,7 @@ extension RackView {
                         bestSeg = seg
                     }
                 }
-                let pin = CablePin(x: startPoint.x, y: startPoint.y, caseID: nil, sortIndex: bestSeg)
+                let pin = patchVM.makeCablePin(at: startPoint, sortIndex: bestSeg)
                 patchVM.addCablePin(cableID: cableID, pin: pin)
                 return
             }

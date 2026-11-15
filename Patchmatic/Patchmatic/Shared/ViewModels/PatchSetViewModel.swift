@@ -80,6 +80,13 @@ final class PatchSetViewModel {
         if let index = currentIndex { goTo(index: index) }
     }
 
+    /// Keeps the position within the active set and shows that entry, after a change
+    /// to the set may have moved or removed the displayed patch.
+    private func syncCurrentPatch() {
+        patchIndex = currentIndex ?? 0
+        showCurrentPatch()
+    }
+
     /// Applies a saved selection, falling back to the first set and its first patch
     /// when the saved IDs no longer exist in the document.
     func restoreSelection(setID: UUID?, patchID: UUID?) {
@@ -109,6 +116,8 @@ final class PatchSetViewModel {
         guard let set = pendingDeleteSet else { return }
         pendingDeleteSet = nil
         deleteSet(set)
+        // Only here, not in deleteSet, since undo and redo can run while another mode is editing
+        showCurrentPatch()
     }
 
     /// Removes a set as an undoable action. Its patches are not affected.
@@ -156,12 +165,14 @@ final class PatchSetViewModel {
     func addPatchToSet(_ patch: Patch) {
         guard let set = activeSet else { return }
         set.patchIDs.append(patch.id)
+        if set.patchIDs.count == 1 { syncCurrentPatch() }
     }
 
     func removePatchFromSet(at index: Int) {
         guard let set = activeSet, index < set.patchIDs.count else { return }
         set.patchIDs.remove(at: index)
         if index < patchIndex { patchIndex -= 1 }
+        syncCurrentPatch()
     }
 
     func movePatchInSet(from source: IndexSet, to destination: Int) {

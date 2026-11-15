@@ -16,7 +16,7 @@ struct PatchCableOverlay: View {
     @Environment(\.colorScheme) var colorScheme
     var simulator: CableSimulator { patchVM.cableSimulator }
 
-    static let dragRopeID = UUID()
+    static let dragRopeID = PatchViewModel.dragRopeID
 
     var body: some View {
         let isDark = colorScheme == .dark
@@ -45,6 +45,7 @@ struct PatchCableOverlay: View {
         }
         .onDisappear {
             simulator.onStep = nil
+            simulator.removeRope(id: Self.dragRopeID)
         }
         .onChange(of: patchVM.activePatch?.id) { _, _ in
             rebuildAllRopes()
@@ -57,8 +58,8 @@ struct PatchCableOverlay: View {
             if oldValue == nil, newPoint != nil {
                 startDragRope()
             } else if newPoint == nil {
-                // Drag ended - if successful, cables.count onChange will convert the rope
-                // If cancelled, rope will be cleaned up on next drag start
+                // Drag ended: endDrag removed the rope if no cable was made, otherwise
+                // the cables.count onChange converts it into the new cable's rope
                 return
             }
 

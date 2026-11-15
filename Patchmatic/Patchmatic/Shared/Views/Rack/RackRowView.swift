@@ -8,6 +8,8 @@ struct RackRowView: View {
     var patchVM: PatchViewModel
     var showKnobValues: Bool
     var labelsIgnoreActivation: Bool = false
+    /// Shows labels even when the canvas Labels toggle is off, e.g. when printing
+    var alwaysShowLabels: Bool = false
     var isDarkMode: Bool = false
     var zoom: CGFloat = 1.0
     var actions = RackRowActions()
@@ -67,7 +69,7 @@ struct RackRowView: View {
                         activatedControlIDs: showKnobValues && patchVM.activePatch != nil ? patchVM.activatedControlIDs(forModule: placed.id) : nil,
                         backgroundImage: bgImage,
                         backgroundImageOpacity: rackVM.backgroundImageOpacity,
-                        showLabels: rackVM.showLabels,
+                        showLabels: alwaysShowLabels || rackVM.showLabels,
                         labelsIgnoreActivation: labelsIgnoreActivation,
                         zoom: zoom,
                         screenImages: showKnobValues ? patchVM.screenImagesMap(forModule: placed.id) : [:],

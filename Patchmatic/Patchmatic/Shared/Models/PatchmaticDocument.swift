@@ -100,6 +100,13 @@ final class PatchmaticDocument: Codable {
         }
     }
 
+    /// Removes patch data for placed modules that are no longer in the patch's rack.
+    func removeMissingModulesFromPatches() {
+        for patch in patches {
+            if let rack = rack(for: patch.rackID) { patch.removeReferencesMissing(from: rack) }
+        }
+    }
+
     func rack(for id: UUID) -> Rack? {
         racks.first { $0.id == id }
     }

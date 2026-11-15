@@ -75,10 +75,12 @@ extension ModuleEditorViewModel {
         module.controls[index].position = newPosition
     }
 
+    /// Moves the selected controls by a keyboard nudge, as one undo step per nudge.
     func moveSelectedControls(dx: Double, dy: Double) {
-        guard dx * dx + dy * dy > 1e-10 else { return }
-        recordDragSnapshotIfNeeded()
-        guard let module = selectedModule else { return }
+        guard dx * dx + dy * dy > 1e-10,
+              let module = selectedModule,
+              module.controls.contains(where: { selectedControlIDs.contains($0.id) }) else { return }
+        prepareEdit()
         for i in module.controls.indices {
             if selectedControlIDs.contains(module.controls[i].id) {
                 let newX = module.controls[i].position.x + dx

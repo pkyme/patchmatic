@@ -91,7 +91,7 @@ struct ContentView: View {
             Text("The patches in this set are not deleted. You can undo this from the Edit menu.")
         }
         .unsavedChangesAlert(
-            isPresented: rackVM.pendingRackSelectionID != nil,
+            isPresented: rackVM.pendingRackSelectionID != nil || rackVM.pendingRackCreation != nil,
             save: { rackVM.confirmSelectionChange(save: true) },
             discard: { rackVM.confirmSelectionChange(save: false) },
             cancel: { rackVM.cancelSelectionChange() }
@@ -111,13 +111,13 @@ struct ContentView: View {
                  : "You can undo this from the Edit menu.")
         }
         .unsavedChangesAlert(
-            isPresented: patchVM.pendingPatchSelectionID != nil,
+            isPresented: patchVM.pendingPatchSelectionID != nil || patchVM.pendingNewPatchRackID != nil,
             save: { patchVM.confirmSelectionChange(save: true) },
             discard: { patchVM.confirmSelectionChange(save: false) },
             cancel: { patchVM.cancelSelectionChange() }
         )
         .unsavedChangesAlert(
-            isPresented: editorVM.pendingModuleSelection != nil,
+            isPresented: editorVM.pendingModuleSelection != nil || editorVM.pendingModuleCreation != nil,
             save: { editorVM.confirmSelectionChange(save: true) },
             discard: { editorVM.confirmSelectionChange(save: false) },
             cancel: { editorVM.cancelSelectionChange() }

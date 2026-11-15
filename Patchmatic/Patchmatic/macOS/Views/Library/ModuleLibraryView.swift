@@ -5,8 +5,6 @@ struct ModuleLibraryView: View {
     @Bindable var editorVM: ModuleEditorViewModel
     @Bindable var rackVM: RackViewModel
 
-    @State private var showingDetectControlsAlert = false
-
     var body: some View {
         ModuleGridView(
             modules: editorVM.document.moduleLibrary,
@@ -49,6 +47,9 @@ struct ModuleLibraryView: View {
         .onChange(of: editorVM.selectedModuleIDs) {
             editorVM.loadBackgroundImage()
         }
+        .onChange(of: editorVM.selectedModule?.imageFileName) {
+            editorVM.loadBackgroundImage()
+        }
         .onDeleteCommand {
             editorVM.requestDeleteSelectedModules()
         }
@@ -79,9 +80,8 @@ struct ModuleLibraryView: View {
             defer { url.stopAccessingSecurityScopedResource() }
             guard let image = PlatformImage.fromURL(url) else { return }
             editorVM.importImage(image)
-            showingDetectControlsAlert = true
         }
-        .alert("Detect Controls", isPresented: $showingDetectControlsAlert) {
+        .alert("Detect Controls", isPresented: $editorVM.offerControlDetection) {
             Button("Detect") { editorVM.analyseImage() }
             Button("Skip", role: .cancel) { }
         } message: {
@@ -111,7 +111,6 @@ struct ModuleLibraryView: View {
             guard let data, let image = PlatformImage.fromData(data) else { return }
             DispatchQueue.main.async {
                 editorVM.importImage(image)
-                showingDetectControlsAlert = true
             }
         }
     }

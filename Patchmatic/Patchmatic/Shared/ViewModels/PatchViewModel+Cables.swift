@@ -3,6 +3,9 @@ import SwiftUI
 extension PatchViewModel {
     // MARK: - Cable drag
 
+    /// Rope of the preview cable drawn while dragging from a patch point
+    static let dragRopeID = UUID()
+
     func beginDrag(moduleID: UUID, controlID: UUID, point: CGPoint) {
         dragFrom = (moduleID: moduleID, controlID: controlID)
         dragCurrentPoint = point
@@ -12,6 +15,8 @@ extension PatchViewModel {
         dragCurrentPoint = point
     }
 
+    /// Ends a cable drag, creating a cable if it was dropped on another patch point. The
+    /// preview rope is kept for the new cable to adopt, otherwise removed.
     func endDrag(moduleID: UUID?, controlID: UUID?) {
         defer {
             dragFrom = nil
@@ -20,8 +25,12 @@ extension PatchViewModel {
         guard let from = dragFrom,
               let toModule = moduleID,
               let toControl = controlID,
-              from.moduleID != toModule || from.controlID != toControl
-        else { return }
+              from.moduleID != toModule || from.controlID != toControl,
+              let patch = activePatch
+        else {
+            cableSimulator.removeRope(id: Self.dragRopeID)
+            return
+        }
 
         prepareEdit()
 
@@ -33,13 +42,13 @@ extension PatchViewModel {
             toControlID: toControl,
             colorIndex: nextColorIndex
         )
-        guard let patch = activePatch else { return }
         patch.cables.append(cable)
         // Number newly connected patch points after the existing ones
         patch.backfillPatchPointOrder()
     }
 
     func cancelDrag() {
+        cableSimulator.removeRope(id: Self.dragRopeID)
         dragFrom = nil
         dragCurrentPoint = nil
     }
@@ -157,6 +166,20 @@ extension PatchViewModel {
         }
     }
     // MARK: - Cable Pins
+
+    /// The case under a point in rack coordinates. Pins placed there are anchored to it,
+    /// so they move with the case.
+    func caseID(at point: CGPoint) -> UUID? {
+        rackVM?.caseAtPoint(point)?.0.id
+    }
+
+    /// A pin at a point in rack coordinates, anchored to the case under it if there is one.
+    func makeCablePin(at point: CGPoint, sortIndex: Int) -> CablePin {
+        if let (rackCase, local) = rackVM?.caseAtPoint(point) {
+            return CablePin(x: local.x, y: local.y, caseID: rackCase.id, sortIndex: sortIndex)
+        }
+        return CablePin(x: point.x, y: point.y, caseID: nil, sortIndex: sortIndex)
+    }
 
     func addCablePin(cableID: UUID, pin: CablePin) {
         guard let patch = activePatch,

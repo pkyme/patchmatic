@@ -49,6 +49,8 @@ final class PatchViewModel: EditSessionOwner, CommittedStateRestoring, EditCommi
     let deferredMediaDeletions = NSHashTable<DeferredMediaDeletion>.weakObjects()
     /// Patch awaiting delete confirmation
     var pendingDeletePatch: Patch?
+    /// Rack of a new patch requested while editing, created once the edits are saved or discarded
+    var pendingNewPatchRackID: UUID?
     /// Cables copied from a patch, pasteable into patches on the same rack
     var cableClipboard: CableClipboard?
     @ObservationIgnored var patchPointNumberMap: [PatchPointKey: Int] = [:]
@@ -76,8 +78,11 @@ final class PatchViewModel: EditSessionOwner, CommittedStateRestoring, EditCommi
     }
 
     func commitEditing() {
-        for f in pendingImageDeletionFilenames { ImageStore.delete(f) }
-        for f in pendingAudioDeletionFilenames { AudioStore.delete(f) }
+        // Undo can restore a removed file's reference, so only delete files no patch still uses
+        let usedImages = document.patches.reduce(into: Set<String>()) { $0.formUnion($1.screenImageFilenames) }
+        let usedAudio = Set(document.patches.compactMap(\.audioPreviewFilename))
+        for f in pendingImageDeletionFilenames where !usedImages.contains(f) { ImageStore.delete(f) }
+        for f in pendingAudioDeletionFilenames where !usedAudio.contains(f) { AudioStore.delete(f) }
         editSession.commitEditing()
         pendingImageDeletionFilenames = []
         pendingAudioDeletionFilenames = []
@@ -94,7 +99,7 @@ final class PatchViewModel: EditSessionOwner, CommittedStateRestoring, EditCommi
     func discardEditing() {
         guard let data = editSession.discardEditing(),
               let original = restoreFromSnapshot(data, as: Patch.self),
-              let current = document.activePatch
+              let current = document.patches.first(where: { $0.id == original.id })
         else {
             pendingImageDeletionFilenames = []
             pendingAudioDeletionFilenames = []
@@ -123,9 +128,14 @@ final class PatchViewModel: EditSessionOwner, CommittedStateRestoring, EditCommi
             }
             editSession.pendingSelectionID = nil
         }
+        if let rackID = pendingNewPatchRackID {
+            pendingNewPatchRackID = nil
+            createPatch(rackID: rackID)
+        }
     }
 
     func cancelSelectionChange() {
+        pendingNewPatchRackID = nil
         editSession.cancelSelectionChange()
     }
     // MARK: - Undo helpers

@@ -38,6 +38,7 @@ struct PatchPrintView: View {
                         patchVM: patchVM,
                         showKnobValues: true,
                         labelsIgnoreActivation: true,
+                        alwaysShowLabels: true,
                         isDarkMode: isDarkMode,
                         zoom: 1.0
                     )

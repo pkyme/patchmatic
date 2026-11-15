@@ -17,7 +17,43 @@ extension ModuleEditorViewModel {
         module.widthHP = widthHP
     }
 
+    /// Adds a module and selects it. While editing, asks to save or discard the edits first.
     func addModule() {
+        requestModuleCreation(.add)
+    }
+
+    /// Duplicates a module and selects the copy. While editing, asks to save or discard the
+    /// edits first, so the copy is made from the committed module.
+    func duplicateModule(_ module: ModuleDefinition) {
+        requestModuleCreation(.duplicate(moduleID: module.id))
+    }
+
+    /// Creates a module from an image and selects it. While editing, asks to save or
+    /// discard the edits first.
+    func importImage(_ image: PlatformImage) {
+        requestModuleCreation(.importImage(image))
+    }
+
+    func requestModuleCreation(_ creation: ModuleCreation) {
+        if isEditing {
+            pendingModuleCreation = creation
+        } else {
+            performModuleCreation(creation)
+        }
+    }
+
+    func performModuleCreation(_ creation: ModuleCreation) {
+        switch creation {
+        case .add:
+            createModule()
+        case .duplicate(let moduleID):
+            if let module = document.moduleLibrary.first(where: { $0.id == moduleID }) { createDuplicate(of: module) }
+        case .importImage(let image):
+            createModule(from: image)
+        }
+    }
+
+    func createModule() {
         let name = GeometryHelpers.uniqueName("New Module", among: document.moduleLibrary.map(\.name))
         let module = ModuleDefinition(name: name)
         document.moduleLibrary.append(module)
@@ -65,9 +101,17 @@ extension ModuleEditorViewModel {
                     deleteImageIfUnused(filename, excludingModuleID: module.id)
                 }
                 document.moduleLibrary.removeAll { $0.id == module.id }
+                // Patches lose their cables, values, notes, screen images and group memberships for
+                // the removed placements. Screen image files are left on disk.
                 for rack in document.racks {
+                    var removedIDs = Set<UUID>()
                     for rackCase in rack.cases {
+                        removedIDs.formUnion(rackCase.placedModules.filter { $0.moduleDefinitionID == module.id }.map(\.id))
                         rackCase.placedModules.removeAll { $0.moduleDefinitionID == module.id }
+                    }
+                    guard !removedIDs.isEmpty else { continue }
+                    for patch in document.patches where patch.rackID == rack.id {
+                        patch.removeReferences(toModules: removedIDs)
                     }
                 }
                 selectedModuleIDs.remove(module.id)
@@ -78,7 +122,7 @@ extension ModuleEditorViewModel {
         }
     }
 
-    func duplicateModule(_ module: ModuleDefinition) {
+    func createDuplicate(of module: ModuleDefinition) {
         let copyName = GeometryHelpers.uniqueName("\(module.name) Copy", among: document.moduleLibrary.map(\.name))
         let copy = ModuleDefinition(
             name: copyName,
@@ -92,7 +136,7 @@ extension ModuleEditorViewModel {
     }
     // MARK: - Image Import
 
-    func importImage(_ image: PlatformImage) {
+    func createModule(from image: PlatformImage) {
         let geometry = ImageAnalyzer.analyzeGeometry(image)
         let importName = GeometryHelpers.uniqueName("Imported Module", among: document.moduleLibrary.map(\.name))
         let module = ModuleDefinition(
@@ -108,20 +152,40 @@ extension ModuleEditorViewModel {
         document.moduleLibrary.append(module)
         selectedModuleIDs = [module.id]
         backgroundImage = image
+        offerControlDetection = true
     }
 
+    /// Replaces the selected module's background as an undoable edit. The old and new files
+    /// both stay on disk until the session ends, then whichever is unused is deleted.
     func setBackgroundImage(_ image: PlatformImage) {
         guard let module = selectedModule else { return }
-        if let oldFilename = module.imageFileName {
-            deleteImageIfUnused(oldFilename, excludingModuleID: module.id)
-        }
         let filename = ImageStore.makeFilename(for: module.id)
-        module.imageFileName = ImageStore.save(image, filename: filename) ? filename : nil
+        guard ImageStore.save(image, filename: filename) else { return }
+        prepareEdit()
+        if let oldFilename = module.imageFileName { imageCleanupCandidates.insert(oldFilename) }
+        imageCleanupCandidates.insert(filename)
+        module.imageFileName = filename
         backgroundImage = image
+    }
+
+    /// Background of the module being edited as last committed, which discard restores
+    var committedImageFilename: String? {
+        editSession.snapshot
+            .flatMap { restoreFromSnapshot($0, as: ModuleDefinition.self) }?
+            .imageFileName
+    }
+
+    /// Deletes images replaced during the session that nothing references any more.
+    func removeUnusedImages() {
+        var used = Set(document.moduleLibrary.compactMap(\.imageFileName))
+        if let committed = committedImageFilename { used.insert(committed) }
+        for filename in imageCleanupCandidates where !used.contains(filename) { ImageStore.delete(filename) }
+        imageCleanupCandidates = []
     }
 
     func deleteImageIfUnused(_ filename: String, excludingModuleID: UUID) {
         let stillUsed = document.moduleLibrary.contains { $0.id != excludingModuleID && $0.imageFileName == filename }
+            || committedImageFilename == filename
         if !stillUsed { ImageStore.delete(filename) }
     }
 }
